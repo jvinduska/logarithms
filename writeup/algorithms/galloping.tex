@@ -1,0 +1,112 @@
+\begin{algorithm}
+\DontPrintSemicolon % Hides the actual semicolons from rendering
+\KwIn{$a, b > 0$, maximum error $\epsilon$ }
+\KwOut{approximate $log_a(b)$ within $\epsilon$ of actual }
+\SetKwFunction{FMain}{Galloping Logarithm}
+\SetKwProg{Fn}{Function}{}{End}
+
+\Fn{\FMain{$a, b$}}{
+    \Comment{Same initialization as original}
+
+    $E_T = (n/m) - (p/q)$ \Comment {Initial maximum error in T}
+    $E_B = (n/m) - (p/q)$ \Comment {Initial maximum error in B}
+    \While{true}{
+        $W = T * B$\;
+        $x = n + p$\;
+        $y = m + q$\;
+
+        \If{$W == 1$}
+        { 
+            \KwRet{$x/y$} \Comment{exact solution found}
+        }  
+
+        $S = stack()$\;
+        \Comment{A run of updating $T$}
+        \eIf{$W > 1$}{  %denominator more than doubled         
+            $S.push(T)$\;
+            $B' = B*B$\;
+            $n' = 2n$\;
+            $m' = 2m$\;
+            $E_T *= \frac{1}{2}$ \Comment{Denominator doubled; maximum error halved}
+            \Comment{Ascending phase}
+            \While{$W*B' > 1$}{
+                $W = W*B'$\;
+                $E_T *= \frac{1}{2}$\;
+                $S.push(B')$\;
+                $B' = B' * B'$\;
+                $x += n'$\;
+                $y += m'$\;
+                $n' = 2n'$\;
+                $m' = 2m'$\;
+
+                \If{$E_T < \epsilon$}
+                { 
+                    \KwRet{$x/y$} \Comment{Current estimate below error thereshold}
+                }  
+            }
+            \Comment{Descending phase}
+            \While{$S.not\_empty()$}{
+                $B' = S.pop()$\;
+                $n' = n' / 2$\;
+                $m' = m' / 2$\;
+                \If{$W*B' < 1$}
+                { 
+                    \Continue\ \Comment{Skip this value} 
+                }  
+
+                $W *= B'$\;
+                $x += n'$\;
+                $y += m'$\;
+            }
+
+            \Comment{At final $T$ in the run; update the values}
+            $T = W$\;
+            $n = x$\;
+            $m = y$\;
+        }{
+            \Comment{Similarly for $T,p,q,E_B$ and $W*T'<1$}
+            % $S.push(B)$\;
+            % $B' = B*B$\;
+            % $p' = 2p$\;
+            % $q' = 2q$\;
+
+            % \Comment{Ascending phase}
+            % \While{$W*B' > 1$}{
+            %     $W = W*B'$\;
+            %     $C *= \frac{1}{2}$\;
+            %     $S.push(B')$;
+            %     $B' = B' * B'$\;
+            %     $x += p'$\;
+            %     $y += q'$\;
+
+            %     \If{$E*C < \epsilon$}
+            %     { 
+            %         \KwRet{$x/y$} \Comment{Current estimate below error thereshold}
+            %     }  
+            % }
+            % \Comment{Descending phase}
+            % \While{$S.not_empty()$}{
+            %     $B' = S.pop()$\;
+            %     $p' = p' / 2$\;
+            %     $q' = q' / 2$\;
+            %     \If{$W*B' > 1$}
+            %     { 
+            %         \Comment{Skip this value}
+            %         \Continue\; 
+            %     }  
+
+            %     $W *= B'$\;
+            %     $x += p'$\;
+            %     $y += q'$\;
+            % }
+
+            % \Comment{At final $B$ in the run; update the values}
+            % $B = W$\;
+            % $p = x$\;
+            % $q = y$\;
+        }
+    }
+}
+\caption{Galloping Shanks' Logarithm Variant}
+\label{Galloping}
+\end{algorithm}

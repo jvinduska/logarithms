@@ -1,0 +1,35 @@
+\begin{algorithm}
+\DontPrintSemicolon % Hides the actual semicolons from rendering
+\KwIn{$a, b$}
+\KwOut{approximate $log_a(b)$}
+\SetKwFunction{FMain}{Shanks' Logarithm Algorithm}
+\SetKwProg{Fn}{Function}{}{End}
+
+\Fn{\FMain{$a, b$}}{
+    \tcc{Initialization}
+    $A = a$\; 
+    $B = b$\;
+    $C = 1$\;
+    $D = 0$\;
+    $E = 0$\;
+    $F = 1$\;
+
+    \Comment{Shanks does not suggest a stopping criteria}
+    \While(True){ 
+        \eIf{$A >= B$}{
+            $A = A/B$\; 
+            $C = C+E$\;
+            $D = D+F$\;
+        }
+        {
+            $swap(A,B)$\;
+            $swap(C,E)$\;
+            $swap(D,F)$\;
+        }
+    }
+
+    \KwRet{$E/F$}\;
+}
+\caption{Shanks' Logarithm Algorithm}
+\label{Shanks_alg}
+\end{algorithm}

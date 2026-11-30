@@ -1,0 +1,23 @@
+\begin{thebibliography}{1}
+
+\bibitem{HardyWright}
+G.H. Hardy and E.M. Wright.
+\newblock {\em An Introduction to the Theory of Numbers}.
+\newblock Oxford University Press, 6th edition, 2008.
+
+\bibitem{JacksonMatthews}
+Terence Jackson and Keith Matthews.
+\newblock On shanks' algorithm for computing the continued fraction of log\_b(a).
+\newblock {\em Journal of Integer Sequences}, 5(2.7), 2002.
+
+\bibitem{Ostrowski}
+AM~Ostrowski.
+\newblock Note on a logarithm algorithm.
+\newblock {\em Mathematics of Computation}, 9(50):65--68, 1955.
+
+\bibitem{Shanks}
+Daniel Shanks.
+\newblock A logarithm algorithm.
+\newblock {\em Mathematical Tables and Other Aids to Computation}, 8(46):60--64, 1954.
+
+\end{thebibliography}

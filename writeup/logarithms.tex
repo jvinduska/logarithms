@@ -1,0 +1,306 @@
+% \documentclass[10pt]{amsart}
+\documentclass{article}
+\usepackage{amsthm,amsmath,amssymb,mathrsfs,setspace,graphicx,mathabx,tcolorbox,color,tikz,enumitem,hyperref,cancel,graphics,bm,fullpage,esvect}
+\usepackage[normalem]{ulem}
+\usepackage{caption}
+\usepackage{makecell}
+% \usepackage{algorithm}
+% \usepackage{algpseudocode}
+
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e} % vlined adds the vertical lines
+\SetKw{Break}{break}
+\SetKw{Continue}{continue}
+\SetKwComment{Comment}{     \#}{}
+
+\usetikzlibrary{positioning,arrows.meta}
+
+% --- theorem environments ---
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+
+\title{Shanks' Logarithm Algorithm: Alternative Derivation, Semiconvergent Error Bounds, and Guaranteed Linear Convergence}
+\author{Joseph Vinduska}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Introduction} \label{Introduction}
+In 1954 Shanks \cite{Shanks} introduced a novel method of calculating logarithms, derived from the theory of continued fractions. He presented first a general mathematical procedure, then a set of instructions suitable for machine computation. This paper presents an independent re-discovered of (a close variant of) Shanks's machine algorithm from first principles. In addition to providing intuition and presenting a novel proof of the algorithm not derived from the theory of continued fractions, our derivation allows us to provide error bounds on the semiconvergent terms present in large portions of the machine algorithm, and introduce a simple technique for determining if the most recent convergent or semiconvergent term has higher accuracy. Additionally, by enhancing our machine procedure with "galloping" search techniques, we produce a variant that guarantees linear convergence, faster than Shanks' average-case claim, and robust to degenerate cases that the naive version is susceptible to.  
+
+After discussing related work in Section \ref{Related} and Shanks' work in Section \ref{Shanks}, we introduce our formulation in Section \ref{Mine} before proving convergence in Section \ref{Convergence}. Section \ref{Error} quantifies the error and provides a method of ranking the accuracy of any two estimates. After establishing our technique, Section \ref{Equivalence} shows that it is indeed a reformulation of Shanks' algorithm. Finally, Section \ref{Enhancements} shows how we can enhance this technique to guarantee linear convergence, even in the worse case. 
+
+
+\section{Related Work} \label{Related}
+In 1954, Shanks \cite{Shanks} published a method of calculating logarithms derived from the theory of continued fractions. Shanks presented his method in two ways: in general mathematical terms, which we will call \emph{Shanks' Technique}, and a transformation consisting only of division and addition operations, suitable for machine execution; we will call this \emph{Shanks' Algorithm}. Shank's algorithm produces the same sequence of converging terms as Shanks' technique; however, there are runs of intermediate semiconvergent terms that make up many states of the algorithm which are not permitted to serve as the return value. Shanks does not quantify the error in these semiconvergent values, nor does he establish a rate of convergence for the machine implementation. (Shanks makes an average-case convergence claim in terms of convergent values encountered, although this is refuted by \cite{Ostrowski}, and does not analyze or bound the number of semiconvergents encountered between each convergent.)
+
+Shanks' Algorithm remains relatively obscure and further work on it is limited. In 1955, Ostrowski \cite{Ostrowski} published a follow-up to Shanks' work, in which he introduces a variant that reduces the operations needed by approximation via a known logarithmic term. Additionally, Ostrowski clarifies Shanks' claim of average-case linear convergence; noting that while $O(n)$ cycles does provide $O(n)$ digits of precision, those $O(n)$ cycles actually take $O(n log(n))$ instructions, via Khintchine's results on the sum of the denominators of continued fractions. To the author's knowledge, no other published work attempted to expand or refine Shanks' publication until a 2002 paper by Jackson and Matthews \cite{JacksonMatthews}, who introduce a technique to improve the algorithm in some contexts. Their approach helps managing the size of the numerator and denominator in the continued fraction expansion, which can become very large; they accomplish this by shifting initial terms by a large power of 10 and using floor and ceiling functions to compute accurate estimates with less space. However, this technique introduces further approximations, and does not address convergence speed. While there have been some contemporary implementations of Shanks' Algorithm, such as Richardt's adaptation of Shanks' Algorithm to lazy arithmetic, the core method itself has gone largely untouched since its discovery.
+
+
+%Shanks wants a_1 < a_0, but trying the other way around seems to work-- n_1 is 0, so we find 1/(other way around) which is correct. 
+%Shanks uses log identities: negative of the log of the inverse when value is less than 1.
+%Our algorithm effectively accounts for this? Using negative powers == positive powers of the inverse
+%And if both are negative, neg/neg = pos as expected. (if both less than 1, alg may still work directly) 
+\section{Shanks' Approach} \label{Shanks}
+While Shanks' derivation is performed via the theory of continued fractions, the technique he presents is a very straightforward algorithm. We will create a table of $a_i$ and $n_i$. Let $a_0$ be the base, and $a_1$ be the argument, assuming $1 < a_1 < a_0$. We will then compute $log_{a_0}(a_1)$, which is equal to the continued fraction $\frac{1}{n_1 + \frac{1}{n_2 + \frac{1}{\dots}}}$. To do so, we fill the table to the desired precision, with $n_i = \max \{x\in \mathbb{Z} | a_{i+1}^x < a_i\}$ and $a_i = \frac{a_{i-2}}{{(a_{i-1})}^{n_{i-1}}}$
+
+%Table of this
+Adapting an example from Shanks, we observe
+\begin{center}
+\begin{tabular}{ |c|c|c|c| } 
+ \hline
+ $i$ & $a_i$ & $n_i$ & Convergent \\ 
+ \hline
+ $0$ & $10$ & N/A & N/A \\ 
+ \hline
+ $1$ & $2$ & $3$ & $\frac{1}{3}$ \\ 
+ \hline
+ $2$ & $1.25 = \frac{10^1}{2^3}$ & $3$ & $\frac{3}{10}$ \\ 
+ \hline
+ $3$ & $1.024 = \frac{2^{10}}{10^3}$ & $9$ & $\frac{28}{93}$ \\ 
+ \hline
+ $4$ & $\frac{10^{28}}{2^{93}}$ & $2$ & $\frac{59}{196}$ \\ 
+ \hline
+\end{tabular}
+\end{center}
+
+Using the continued fractions identity $\frac{P_{i+1}}{Q_{i+1}}=\frac{P_{i-1}+n_i\cdot P_i}{Q_{i-1} + n_i \cdot Q_i}$, Shanks observes that $n_i$ can be calculated by dividing $a_{i-1}$ by $a_i$ repeatedly until just before the quotient falls below $1$; each division corresponds to adding a $P_i$ and a $Q_i$ to the numerator and denominator respectively, where $\frac{P_i}{Q_i}$ was our last continued fraction estimate. We effectively start with $P_0 = a_0$ and $Q_0=1$; $P_1 = 1$ and $Q_1 = a_1$. 
+
+Shanks' machine-code algorithm is presented in Algorithm \ref{Shanks_alg}. The variable A holds our $a_{i-1}$ value; B holds our $a_i$ value. We divide A by B as long as the result will be greater than B, which is 
+
+%
+%Re-write the following
+%
+finding the max n st $a_i^n < a_{i-1}$ one step at a time. At the end, A has been reduced to $a_{i-1}/(a_i^n) = a_{i+1}$ so proceeding to the next, we swap $A$ and $B$ so $A=a_i$ and $B=a_{i+1}$. As we go along, for each 1...n, we update our continued fraction. When we reach n, we swap; putting the convergent $k$ as $E/F$ as $P_k / Q_k$, and putting the old convergent number $k-1 = p_{k-1}/Q_{k-1}$ as the initial step of our continued fraction.  
+
+\input{algorithms/shanks_alg.tex}
+
+Note that Shanks' algorithm always uses the most recent convergent, $E/F$, as the estimate. This is reasonable, as semiconvergents are not guaranteed to be a better estimate than their preceding convergent, although we introduce a way to check in a following section. The main shortcoming of Shanks' algorithm, and indeed the naive formulation we derive in the following section, is the convergence rate. 
+Shanks \cite{Shanks} claims that the rate of convergence is "on the average, about one decimal place per complete cycle." The denominator $Q_i$ of the truncated continued fraction, on average, has growth related to Khintchine's constant, and as the error of a truncated continued fraction is bounded by $\frac{1}{Q_i^2}$, algebraic manipulation shows that the successive terms have an average error of $\frac{1}{9.1}$ the previous term. In other words, on average, each convergent found reduces the error by this constant factor. However, Ostrowski \cite{Ostrowski} notes that finding $n_i$ takes $O(n_i)$ operations; finding the $i^{th}$ truncated continued fraction thus requires $O(n_1, n_2, ..., n_i)$ work, and by Khintchine's work, this is $O(n log(n))$. Thus, Shanks' algorithm claims $O(n)$ digits of precision from $O(n log(n))$ work. However, this is an average-case analysis, subject to degenerate cases. 
+
+\section{An Alternative Formulation} \label{Mine}
+While we arrive at an algorithm that is indeed a variant of Shanks', the path we take to get there is quite different. Indeed, continued fractions do not appear at all. This method of calculating logarithms becomes apparent if we start with a simple puzzle. Suppose I chose two positive values, $a\neq0$ and $b$, and some small value, $\epsilon$. Can you then choose two integers $x$ and $y$ ($x,y\neq0$) such that $\frac{a^x}{b^y}$ is between $1$ and $1 \pm \epsilon$?
+
+The solution is relatively simple. We want 
+
+\begin{align*}
+    \frac{a^x}{b^y} &= 1 \\
+    a^x &= b^y \\
+    (a^p)^y &= b^y \\
+    a^p &= b \\
+    p &= log_a(b)
+\end{align*}
+
+So selecting $x = y \cdot log_a(b)$ is an exact solution. To fulfil our integer requirement, we can simply pick an arbitrarily large value for $y$, increasing it until the ratio falls below $1 \pm \epsilon$ (rounding up for $>1$, and down for $<1$). More importantly, notice that $\frac{x}{y} = log_a(b)$. If we could start by driving these powers, we could determine the logarithm, which is exactly what we will do.
+
+% We want to find $log_a(b)$ for some positive $a\neq 1$ and $b$. 
+To begin, we find two easy but poor estimates, one high and one low, by finding the minimum integer $n$ such that $\frac{a^n}{b} > 1$ and maximum integer $p$ such that $\frac{a^p}{b} < 1$. (If we can make one of these values exactly equal to 1, then the power is an exact solution). Then $\frac{n}{1}$ and $\frac{p}{1}$ are (poor) estimates of $log_a(b)$ with $\frac{n}{1} < log_a(b) < \frac{p}{1}$. Using such a high and low bounds, we will now show that we can refine our estimate to arbitrary precision. 
+
+Call out ratio above 1, $\frac{a^n}{b^m}$, $T$. Call our ratio below 1, $\frac{a^p}{b^q}$, $B$. Notice that since $T > 1$ and $0 < B < 1$, $B < (T\cdot B) < T$. Thus, the product is closer to $1$ than one of the initial terms, which implies $\frac{n+p}{m+q}$ is a better estimate of our logarithm than at least one of $\frac{n}{m}$ or $\frac{p}{q}$. If $T\cdot B > 1$ it can replace our upper bound $T$, and if it is less than $1$, it can replace our lower bound $B$. Then repeating this step of multiplying and updating $T$ and $B$ will lead to increasingly better estimates on at least one side. 
+
+One might conjecture that repeating this process indefinitely would cause both $T$ and $B$ to converge to $1$, and both $\frac{n}{m}$ and $\frac{p}{q}$ to converge to $\log_a(b)$, which indeed turns out to be true. First, we will prove convergence; in a following section, we quantify exactly how much error is possible at any step in this process. For now, we only ask you to believe that as $\frac{a^n}{b^m}$ approaches $1$, $\frac{n}{m}$ approaches $log_a(b)$ as the equation above suggests. 
+
+\section{Proof of Convergence} \label{Convergence}
+We will now show that repeating this process leads to both $T=\frac{a^n}{b^m}$ and $B=\frac{a^p}{b^q}$ converging to exactly $1$. 
+
+Assume that $B$ approaches $1$ from below as iterations approach infinity.
+Let $x$ be the limit $T$ approaches at the process is repeated indefinitely, such that $T \geq x > 1$ is always true. Notice that when $T > \frac{1}{B}$, $T\cdot B > B \cdot \frac{1}{B} = 1$, so the result is greater than 1, and $T$ is reduced. This must continue until we reach $T \leq \frac{1}{B}$. Since we assume $B$ approaches $1$ from below, this means $\frac{1}{B}$ approaches $1$ from above. Thus, we eventually reach a point when $\frac{1}{B} < x$. However, this means we must repeatedly multiply $T$ by $B$ until $T$ falls below $x$. Clearly, this must eventually happen, as $0 < B < 1$ so $\lim_{n \to \infty} T\cdot B^n = 0$
+
+An analogous argument shows that if $T$ approaches $1$ from above, then $B$ must also approach $1$ from below.
+
+Finally, consider the case where neither $T$ nor $B$ approaches $1$. Let their limits be $x>1$ and $y<1$ respectively. By sufficiently advancing the process, we can achieve $T = x + \epsilon_T$ and $B = y - \epsilon_B$ for arbitrarily small $\epsilon_T, \epsilon_B > 0$. Then, in the next iteration of the process, we find $T \cdot B = (x + \epsilon_T)(y - \epsilon_B) = xy + y\epsilon_T - x\epsilon_B - \epsilon_T\epsilon_B$. As we can force any term with an epsilon arbitrarily close to $0$, we find $T\cdot B = xy + \epsilon$. Since $B < y < xy < x < T$, forcing the epsilons to a sufficiently small value updates $T$ or $B$ to a value across its limit, violating our assumption that both have a limit that is not $1$. Thus, our previous argument applies, and both $T$ and $B$ approach $1$ as the iterations go to infinity.
+
+
+\section{Quantifying Error} \label{Error}
+We begin with a trivial bound on error. Since $\frac{n}{m}$ is an upper bound, and $\frac{p}{q}$ is a lower bound, error is at most $\frac{n}{m} - \frac{p}{q}$. 
+
+Consider either one of our values, suppose $B$, which is our current working ratio. We have 
+\begin{align*}
+    B = \frac{a^p}{b^q} &= 1 + \epsilon\\
+    a^p &= (1+\epsilon)b^q\\
+    a^{(\frac{p}{q})q} &= (1+\epsilon)b^q\\
+    log_a(a^{\frac{p}{q}q}) &= log_a((1+\epsilon)b^q)\\
+    \frac{p}{q}q &= log_a(1+\epsilon) + q\cdot log_a(b)\\
+    \frac{p}{q} &= log_a(b) + \frac{log_a(1+\epsilon)}{q}\\
+\end{align*}
+Since $\frac{p}{q}$ is our estimate of $log_a(b)$, this gives us absolute error $|\frac{log_a(1+\epsilon)}{q}|$ and percent error $\frac{log_b(1+\epsilon)}{q}$
+
+Also notice that as a result of our process, (fixing either $T$ or $B$) that $\epsilon$ strictly approaches 0 and $q$ is strictly increasing as cycles progress. Thus, the percent error in each estimate is monotonically decreasing as the process continues. In fact, when our exponent $q$ doubles, it means that the percent error is reduced by at least half. (Note that if $q$ also doubled, this would imply $B'=B^2$; then $B^2 = (1+\epsilon)^2$, offsetting the increase in the denominator.) We can make use of this fact as we examine the efficiency of the algorithm; although using it directly in a real computation is impractical as it requires computing a logarithm (which is, of course, our objective), we can easily track the size of $q$.
+
+Additionally, this equation allow us to determine whether the estimate derived from $T$ or $B$ is better. As the $1+\epsilon$ term in the logarithm corresponds directly to $T$ or $B$, we use these values instead. We then find the estimate from $T$ has lower error when 
+\begin{align*}
+    \frac{log_a(T)}{m} &< - \frac{log_a(B)}{q}\\
+    q\cdot {log_a(T)} &< - m \cdot {log_a(B)}\\
+    a^{{log_a(T)}\cdot q} &< a^{log_a(B)\cdot (-m)}\\
+    {a^{log_a(T)}}^q &< {a^{log_a(B)}}^{-m}\\
+    T^q &< B^{-m} \\
+    T^q \cdot B^m &< 1
+\end{align*}
+
+While this does provide a method of determining when the semiconvergent term becomes a better estimate than the previous convergent, it may be of limited use in practice. Even with binary exponentiation, performing this check requires $O(lg(q))$ operations. We know that error is bounded by $\frac{c}{q}$; if we run for $lg(q)$ cycles, $q$ is doubled (and the error is halved) $O(lg(q))$ times, giving us final error bounded by $\frac{c}{q} \cdot \frac{1}{2^{lg(q)}} = \frac{c}{q}\cdot \frac{1}{q}$. So for a comparable amount of computation, we can refine our estimates by such a quantity that they are both likely (but not guaranteed) to be better than the best of the initial. 
+
+It is also worth noting Shanks' bound on errors. It is known from the theory of continued fractions that for convergent $\frac{a}{b}$, the error is less than $\frac{1}{b^2}$ as Shanks alludes to, and is stated explicitly in \cite{HardyWright}. (p126 10.7.7) When we "quickly" find convergents, this formula is likely a more useful bound on error; however, degenerate sequences are possible as we discuss in later sections.
+
+%Notes on Shanks'bounds on error (1/q^2) at convergents. Stronger bound than O(1/q) for convergents, but practical examples can have long runs between convergents (following section), and my bound applies to semiconvergents. We further use my bound to give a limit on error in terms of work done without relying on reaching semiconvergents, making it resilient against degenerate cases.
+
+Having completed our analysis of error, we formally state our algorithm for an arbitrary-precision calculation.
+
+\input{algorithms/my_alg}
+
+
+\section{Equivalence to Shanks'} \label{Equivalence}
+% Some parts of our variation appear immediately similar to Shanks', such as the repeated addition of powers and repeated multiplication corresponding to Shanks' repeated division. However, one may not be immediately convinced that our algorithm is equivalent. 
+In section \ref{Ex1} we present a table showing that the estimates from Shanks' technique appear as a subset of the estimates from our algorithm. We will now prove that this relationship always holds.
+
+% We have shown that our estimates, n/m and p/q, are monotonically approaching 1 as our process progresses. We will now show that our algorithm produces the same continued fraction estimates as Shanks' technique. To begin, consider this table representing the intermediate values of a run of our algorithm. Note that variables updated from the last cycle are \emph{italicized}, and values corresponding to truncated continued fractions are \textbf{bolded} on first occurrence.
+
+
+% %Table of our process. Note that right before variable of interest switches, matches Shank's values
+
+% Notice that our algorithm produces \emph{runs} of updates on either $T$ or $B$ (and their exponents). Also notice that the final value in each run is one of the convergent values that the truncated continued fraction in Shanks' method produces. This is no coincidence: our algorithm is equivalent to Shanks' technique; we just show intermediate steps. 
+
+
+
+We will show that our algorithm is equivalent to Shanks' Technique. As we begin, there are a few preliminaries. First, notice that our algorithm produces \emph{runs} of updates, where either  $T$ or $B$ (and their exponents) are repeatedly changed. We will say that a run updating $B$ starts with values $T$ and $B$, and ends with $T$ and $B'$ where $B'$ is the final update before a new run updating $T$ begins. Similarly, a run updating $T$ starts with $T$ and $B$ and ends with $T'$ and $B$. By definition, the values updated in these runs alternates. We will show that the estimate in the nth $T'$ or $B'$ is equivalent to the truncated continued fraction with $n$ elements.
+
+For now, we will find $log_a(b)$ under the assumption $a>b>1$, as Shanks' uses in defining his technique. (Alternatives are discussed in Appendix XXX).
+
+We proceed by induction. Under the stated assumptions, we initialize $T = \frac{a^1}{b^1}$ and $B = \frac{a^0}{b^1}$. We show that the continued fraction with one term is the same as the estimate from our first $T'$. 
+If $a < b^2$, then our initial $T$ is $T'$, as our first update will be to $B$; otherwise, we have a run of updated on $T$ to produce $T'$. At the end of any run updating $T$, we have $T' = T\cdot B^k$ where $k=\max\{k|T\cdot B^k > 1\}$ (perhaps with $n=0$ in the first run). Note that given our initial values for $T$ and $B$, the means $T'$ takes the form $\frac{a^1}{b^{k+1}}$.
+
+Shanks' begins by setting $a_0 = a$, $a_1 = b$, and finding $n_1 = \max\{n | a_1^n < a_0\} = \max\{n | 1 < \frac{a_0}{a_1^n}\} = \max\{n | 1 < \frac{a}{b^n}\}$ thus the $n_1$ found by Shanks' is equivalent to the exponent of $b$ in $T'$ after the first run of our algorithm. The truncated continued fraction from Shanks's is then $\frac{1}{n_1}$ which is the same as our approximation of $\frac{m}{n}$ from $T'$. Thus, the first run of our algorithm is equivalent to the first pass of Shanks' Technique.
+
+We continue to the inductive phase. Notice that after Shanks' first pass, the following calculations depend on $a_1, a_2, n_2$. We re-index these to $a_i, a_{i+1}, n_{i+1}$ respectively. 
+After the first pass, we find that $a_{i+1} = a_2 = a/b^n = T'$ and $a_i = a_1 = b = \frac{a^0}{b}^{-1} = B^{-1}$. 
+%And that Shanks' truncated CF through n_i = estimate from T
+
+Our inductive hypothesis makes several claims. First, we assume that our algorithm just completed a run of updating $T$, and the ratio of exponents $\frac{n}{m}$ from $T=\frac{a^n}{b^m}$ has the same value as the corresponding truncated continued fractions. We also assume that $a_i = B^{-1}$ and $a_{i+1} = T$. 
+
+Having met our assumptions, we begin to follow Shanks' procedure, finding $n_{i+1} = \max\{n | a_{i+1}^n < a_{i}\} = \max\{n | 1 < \frac{a_i}{a_{i+1}^n} = \frac{B^{-1}}{T^{n_{i+1}}} = B^{-1}\cdot T^{-n_{i+1}}\} = \max\{n | 1 > B\cdot T^{n_{i+1}}\}$. Note the corresponding steps in our algorithm: having just finished a run of updating $T$, our algorithm begins a run of updating $B$; this run ends with $B' = T^k\cdot B$ where $k=\max\{k|T^k\cdot B < 1\}$, which is the same condition on $k$ as on $n$ in Shanks' technique.
+
+Our algorithm's estimate comes from the ratio of exponents; $B' = \frac{a^{n + pk}}{b^{m+qk}}$. By the inductive hypothesis, our previous estimate, $\frac{n}{m}$, corresponds to the previous truncated continued fraction from Shanks. Using the same continues fraction identity that Shanks cites for his algorithm, Theorem \ref{cfid}, we see that the estimate from our algorithm is indeed the same as the continued fraction estimate from Shanks' Technique.  
+
+\begin{theorem}
+    For truncated continued fraction $\frac{P_i}{Q_i}$ with corresponding term $n_i$,
+    $\frac{P_{i+1}}{Q_{i+1}} = \frac{P_{i-1}+n_i\cdot P_i}{Q_{i-1} + n_i\cdot Q_i}$ 
+\label{cfid}
+\end{theorem}
+
+We continue to the next cycle of Shanks' Technique, where we set $a_{i+2} = \frac{a_i}{a_{i+1}^n} = \frac{B^{-1}}{T^n_{i+1}} = \frac{1}{B\cdot T^n_{i+1}} = \frac{1}{B'} = B'^{-1}$
+We then wish to find $n_{i+2} = \max\{n | a_{i+2}^n < a_{i+1}\} = \max\{n | 1 < \frac{a_{i+1}}{a_{i+2}^n} = \frac{T}{B^{-n_{i+2}}} = T\cdot B^{n_{i+2}}\}$ $n_{i+2} = \max\{n | 1 < T\cdot B^{n}\}$
+Again, this matches the next run of our algorithm, which updates $T$ to $T' = T\cdot B^k$ where $n=\max\{k|T\cdot B^k > 1\}$, that is, fulfilling the same condition. By once more invoking Theorem \ref{cfid} we find that our estimate from $T'$ corresponds to the estimate from Shanks' technique. 
+
+Finally, observe that the next cycle of Shanks' Technique sets $a_{i+3} = \frac{a_{i+1}}{a_{i+2}^n} = \frac{T}{{B^{-1}}^n_{i+2}} = T\cdot B^{n_{i+2}} = T'$. Then, re-indexing by subtracting $2$ from each subscript gives us $a_i = B^{-1}$ and $a_{i+1} = T$, as we assume in the inductive hypothesis, thus completing the proof. 
+
+
+
+\section{Enhanced Convergence} \label{Enhancements}
+%Shanks' implementation can get stuck like mine (I'm pretty sure), so galloping can improve, and claims about 
+
+In testing, naive versions are generally good but prone to sticking. For example, when finding $log_10(7)$, we multiply by the same ratio over $4000$ times since we get ``lucky'' and find a very good approximation quickly.
+
+%Due to my formulation of error-- with Shanks, have to hit convergent to prove error has gone down.
+We will use a variation of the \emph{Galloping Search} or \emph{Exponential Search} technique to speed up the algorithm. The general principle is, when searching for a particular element in an ordered list, to take increasingly large steps until you overshoot; then apply binary search on the final interval to find the specific element you seek.
+
+Our goal is to reduce the work needed for each run, so our goal is to find $T' = T\cdot B^n$ where $n = \max \{n|T\cdot B^n > 1\}$. We will start with $T\cdot B^0$. Our first step will be multiplying by $B^1$, and each further step will double the exponent on $B$ before multiplying it with our running total. (There are other approaches; the reason for this particular method will become apparent momentarily.) We stop when the running total falls below $1$, which gives us $T\cdot B^{1+2+4+\dots + k} > 1 > T\cdot B^{1+2+4+\dots + k + 2k}$ 
+
+From this point, it is straightforward to apply a binary search on the exponents in this range. We will do this by starting with $T\cdot B^{1+2+4+\dots + k}$ and attempting to include $B^k, B^{k/2}, \dots, 4, 2, 1$ in this order. (Notice that this considers all possible values: if $B^k$ is rejected for making the exponent too large, the exponents of the remaining candidates sum to $k-1$, so we can still produce any strictly smaller power of $B$.) When the process concludes, we have found $T'$ that ends the run.
+
+Notice the efficiency gain when $n$ is large. It takes $\lfloor lg(n) \rfloor +1$ steps to overshoot; and $\lfloor lg(n) \rfloor$ steps to search the region, giving $O(lg(n))$ steps with galloping search as opposed to $O(n)$ steps for the naive approach.  
+
+% We will use a variation of the \emph{Galloping Search} technique to speed up the algorithm. In each run, we want to find $T' = T\cdot B^n$ where $n = \max \{n|T\cdot B^n > 1\}$. There multiple variations of the galloping technique; we choose the following because of some convenient algorithmic properties it provides. 
+
+% In our process of finding max $n$, we begin by considering $T\cdot B^0$. We start by adding successive powers of 2 (1,2,4,8,... ) to $n$ and checking if the resulting $T'$ remains above 1. At some point, we find $n=\sum{i=0}{k}2^i$ keeps $T'$ above 1, but $n=\sum{i=0}{k+1}2^i$ sends $T'$ below 1. Thus, our target $n$ has $x=\sum{i=0}{k}2^i \leq n < \sum{i=0}{k+1}2^i=y$ or by geometric series identities, $x=2^{k+1}-1 \leq n < 2^{k+2}-1 = y$. Notice that (since the lower bound is inclusive) this gives us a range of $2^{k+1}$ potential integer powers; by the same geometric identity, this is equal to $1+\sum{i=k}{0}2^i$. 
+
+% We will proceed to try including these powers of 2, the same ones we just used, but this time, from high to low. If including one of these powers pushes $T'$ below 1, we reject it; otherwise, we keep it. However, notice that whatever choice is made, the sample space is reduced by half. If $2^k$ is accepted, our target $n$ must be greater than or equal to $x+2^k$; and since the number of candidates was $2^{k+1}$, it is now $2^k$. Similarly, if we reject it, our target $n$ must be less than $x+2^k$, also reducing our pool of options to $2^k$ elements. (And similarly after the first value.) Notice that this process happens exactly $k+1$ times; giving $\frac{1}{2^{k+1}}\cdot 2^{k+1} = 1$ exactly one solution. This process likely appears familiar; it is essentially the algorithm for converting an integer into base-2; which also indicates we can land on any values from $0$ to $2^{k+1}-1$.  
+
+This galloping technique is not just efficient when we need a large number of steps for a particular semiconvergent; it has significant implications for the algorithm's convergence speed.
+Suppose we are ready to start a run updating $B$ (Or similarly, $T$). This means we just finished a run updating $T$; concluding with $T'=T\cdot B^n$ for some $n\geq 1$, thus the denominator of $T$ is larger than the denominator of $B$. Then $B'_1 = T\cdot B$ (at least) doubles the denominator of $B$; $B'_2 = B'_1 \cdot T^2$ at least doubles the denominator of $B'_1$, and so on. Each step of the galloping phase where the exponents increase at least doubles the denominator of $B$. This also holds for the first run, as in our initialization, we set $T=\frac{a^x}{b^1}$ and $B=\frac{a^y}{b^1}$. 
+
+Our algorithm only has two phases: the increasing galloping phase, where each step (at least) doubles the denominator of one of our estimates; and the decreasing-exponent phase, which does not have this guarantee. However, notice that each increasing step corresponds to exactly one decreasing step. Thus, in $n$ steps, at least $\frac{n}{2}$ doubled the denominator of either $T$ or $B$. Since we only have two estimates, by the pigeonhole principle, one estimate received at least half the doubling; with $\frac{n}{2}$ doublings, that means one estimate's denominator doubled at least $\frac{n}{4}$ times. (We can easily check which estimate is better by dividing the new denominator by the initial denominator; the larger result was doubled more). Recall from our error that doubling the denominator reduces the maximum error by at least half. Thus, $O(n)$ work halves the error $O(n)$ times, which gives us guaranteed linear convergence.
+
+
+\input{algorithms/galloping.tex}
+
+Implementing this technique gives algorithm \ref{Galloping}. Note that we include a stack in this implementation. While is is easy to go from $T$ to $T^2$, the inverse is much more computationally intensive, so we store the values for the descending phase. This should be minimally expensive; even in the worse case, $n$ bits of precision will require only $O(n)$ values to be stored, if the work needed remains only in the ascending phase. 
+
+%Appendix A: Rules for initialization (and galloping) when it is not true that 1<a<b
+
+\section{Caveats / Things to finish}
+\begin{itemize}
+    \item I should probably clarify: the algorithm's proof of correctness fails if T or B ever reach 1, but that implies an exact solution has been found. (It's important that T and B don't start at 1 (from $a^0 / b^0$), as this is the one exception)
+    \item  We're assuming infinite-precision floats in the algorithm-- in practice, error will accumulate in the multiplications. I think that using twice the precision on T and B relative to the precision of the result is sufficient to prevent errors, but I'm not 100\% sure about that
+    \item I still need to write the appendix. It doesn't affect my proof, but just shows the equivalence to Shanks' under different starting conditions; it's basically just applying logarithm identities such as $log_a(x^{-1}) = -log_a(x)$ and showing that my algorithm implicitly does the same thing.
+    \item My analysis of computation needed does not address the cost of finding the initial estimates, which is $log_b(a)$
+    \item I mention that $log_10(7)$ runs into a very long period between convergents-- I'm going to quantify this later. 
+    \item My description of the convergence rate probably is not the correct technical jargon
+\end{itemize}
+
+
+
+
+
+
+
+
+
+
+\section{AI Disclosure}
+Generative AI models were used in the research process to help search for related works and for working examples from such papers. All relevant information summarized by models was manually verified. AI was also used to provide general editorial feedback of this manuscript. This analysis is 100\% human-written, and 100\% human-derived excluding minor arithmetic corrections that were human-verified. 
+
+\section{Example 1}
+\label{Ex1}
+Calculating the same $log_10(2)$ as our example of Shanks' technique, we obtain:
+\renewcommand{\arraystretch}{1.5}
+\begin{center}
+\begin{tabular}{ |c|c|c|c| } 
+ \hline
+ $Step$ & $T=\frac{a^n}{b^m}$ & $B=\frac{a^p}{b^q}$ & $T\cdot B > 1$?\\ 
+ \hline
+ $0$ & $\frac{10}{2}$ & $\frac{1}{2}$ & Yes \\ 
+ \hline
+ $1$ & $\mathit{\frac{10}{2^2}}$ & $\frac{1}{2}$ & Yes \\ 
+ \hline
+ $2$ & {\mathversion{bold}$\mathit{\frac{10^1}{2^3}}$} & $\frac{1}{2}$ & No \\ 
+ \hline
+ $3$ & $\frac{10}{2^3}$ & $\mathit{\frac{10}{2^4}}$ & No \\ 
+ \hline
+ $4$ & $\frac{10}{2^3}$ & $\mathit{\frac{10^2}{2^7}}$ & No \\ 
+ \hline
+ $5$ & $\frac{10}{2^3}$ & {\mathversion{bold}$\mathit{\frac{10^3}{2^{10}}}$} & Yes \\ 
+ \hline
+ $6$ & $\mathit{\frac{10^4}{2^{13}}}$ & $\frac{10^3}{2^{10}}$ & Yes \\ 
+ \hline
+ $7$ & $\mathit{\frac{10^7}{2^{23}}}$ & $\frac{10^3}{2^{10}}$ & Yes \\ 
+ \hline
+ $8$ & $\mathit{\frac{10^{10}}{2^{33}}}$ & $\frac{10^3}{2^{10}}$ & Yes \\ 
+ \hline
+ $\dots$ & $\dots$ & $\dots$ & Yes \\ 
+ \hline
+ $14$ & {\mathversion{bold}$\mathit{\frac{10^{28}}{2^{93}}}$} & $\frac{10^3}{2^{10}}$ & No \\ 
+ \hline
+ $15$ & $\frac{10^{28}}{2^{93}}$ & $\mathit{\frac{10^{31}}{2^{103}}}$ & No \\ 
+ \hline
+ $\dots$ & $\dots$ & $\dots$ & No \\ 
+ \hline
+
+\end{tabular}
+\end{center}
+\renewcommand{\arraystretch}{1.0}
+
+
+\newpage
+\bibliographystyle{plain}   % or another style like apalike, ieeetr, etc.
+\bibliography{references} % without the .bib extension
+
+\end{document}
